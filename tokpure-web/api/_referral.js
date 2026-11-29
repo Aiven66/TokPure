@@ -111,11 +111,23 @@ async function grantProDays(userId, days) {
   return r.ok;
 }
 
+/** 订阅表外键指向 public.users：注册瞬间该行可能还没建好，先补齐再发奖 */
+async function ensureUserRow(userId, email) {
+  if (!userId || !email) return;
+  await rest('users?on_conflict=id', {
+    method: 'POST',
+    headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
+    body: JSON.stringify([{ id: userId, email: String(email).toLowerCase() }]),
+  });
+}
+
 /** 归因：被邀请人注册后调用，成功即发放新人 7 天。 */
 async function attribute({ inviteeId, inviteeEmail, code }) {
   const inviterId = await codeToUserId(code);
   if (!inviterId) return { ok: false, reason: 'invalid_code' };
   if (inviterId === inviteeId) return { ok: false, reason: 'self_invite' };
+
+  await ensureUserRow(inviteeId, inviteeEmail);
 
   const existing = await rest(
     `referrals?select=id&invitee_id=eq.${encodeURIComponent(inviteeId)}&limit=1`,
@@ -145,7 +157,12 @@ async function attribute({ inviteeId, inviteeEmail, code }) {
   }
 
   const granted = await grantProDays(inviteeId, INVITEE_DAYS);
-  return { ok: true, days: granted ? INVITEE_DAYS : 0 };
+  if (!granted) {
+    // 回滚归因记录，让前端下次进站时重试（否则用户会永久失去新人奖励）
+    await rest(`referrals?id=eq.${encodeURIComponent(ins.data[0].id)}`, { method: 'DELETE' });
+    return { ok: false, reason: 'grant_failed' };
+  }
+  return { ok: true, days: INVITEE_DAYS };
 }
 
 /** 付费触发：给邀请人发 30 天，同一被邀请人只发一次。 */
