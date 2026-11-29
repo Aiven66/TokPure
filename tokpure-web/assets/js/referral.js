@@ -66,7 +66,7 @@
     var token = accessToken();
     if (!token) return Promise.resolve(null);
 
-    return fetch('/api/referral/attribute', {
+    return fetch('/api/referral', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
       body: JSON.stringify({ code: code }),
@@ -98,7 +98,7 @@
       return;
     }
 
-    fetch('/api/referral/me', { headers: { Authorization: 'Bearer ' + token }, cache: 'no-store' })
+    fetch('/api/referral', { headers: { Authorization: 'Bearer ' + token }, cache: 'no-store' })
       .then(function (res) { return res.ok ? res.json() : null; })
       .then(function (data) {
         if (!data || !data.url) return; /* 未迁移数据表：保持模块隐藏 */
