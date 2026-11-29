@@ -92,21 +92,32 @@ async function grantProDays(userId, days) {
     return r.ok;
   }
 
-  const r = await rest('subscriptions', {
-    method: 'POST',
-    headers: { Prefer: 'return=representation' },
-    body: JSON.stringify([
-      {
-        user_id: userId,
-        plan_type: 'pro',
-        plan: 'referral',
-        status: 'trialing',
-        amount: 0,
-        current_period_start: iso,
-        current_period_end: new Date(now + add * DAY_MS).toISOString(),
-      },
-    ]),
-  });
+  const insertTrial = () =>
+    rest('subscriptions', {
+      method: 'POST',
+      headers: { Prefer: 'return=representation' },
+      body: JSON.stringify([
+        {
+          user_id: userId,
+          plan_type: 'pro',
+          plan: 'referral',
+          status: 'trialing',
+          amount: 0,
+          current_period_start: iso,
+          current_period_end: new Date(now + add * DAY_MS).toISOString(),
+        },
+      ]),
+    });
+
+  let r = await insertTrial();
+  // 外键失败说明 public.users 还没有这一行（新注册/测试账号），补齐后重试一次
+  if (!r.ok && String(r.data && r.data.code) === '23503') {
+    const email = await resolveEmail(userId);
+    if (email) {
+      await ensureUserRow(userId, email);
+      r = await insertTrial();
+    }
+  }
   if (!r.ok) console.error('[referral] 写入试用失败:', r.data);
   return r.ok;
 }
@@ -119,6 +130,23 @@ async function ensureUserRow(userId, email) {
     headers: { Prefer: 'resolution=ignore-duplicates,return=minimal' },
     body: JSON.stringify([{ id: userId, email: String(email).toLowerCase() }]),
   });
+}
+
+/** 从 Supabase Auth 反查邮箱（邀请人发奖时本地没有邮箱） */
+async function resolveEmail(userId) {
+  const base = (process.env.SUPABASE_URL || '').replace(/\/+$/, '');
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY || '';
+  if (!base || !key) return null;
+  try {
+    const res = await fetch(`${base}/auth/v1/admin/users/${userId}`, {
+      headers: { apikey: key, Authorization: `Bearer ${key}` },
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return data && data.email ? data.email : null;
+  } catch {
+    return null;
+  }
 }
 
 /** 归因：被邀请人注册后调用，成功即发放新人 7 天。 */
