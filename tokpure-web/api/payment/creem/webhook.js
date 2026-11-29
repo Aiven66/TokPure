@@ -20,6 +20,7 @@ const {
   applySubscriptionLapse,
 } = require('../../_payment');
 const { trackPurchase, trackChurn, resolveClientId } = require('../../_ga4');
+const { rewardInviterOnPaid } = require('../../_referral');
 
 /** 读取请求原始字节（不触碰 req.body，保留流）。 */
 async function readRawBody(req) {
@@ -127,6 +128,10 @@ module.exports = async (req, res) => {
         console.error('[Creem Webhook] 订阅落库失败，等待重试:', { metadata, userId, planId, orderId });
         return res.status(500).json({ error: 'failed to apply subscription' });
       }
+      // 邀请增长环：被邀请人首次付费 → 给邀请人发 30 天（失败不影响主流程）
+      await rewardInviterOnPaid(userId).catch((err) => {
+        console.error('[Creem Webhook] 邀请奖励发放失败:', err && err.message);
+      });
       const plan = getPlan(planId);
       // 付款事件以服务端为准：GA4 按 transaction_id 去重，webhook 重试不会重复计收入
       await trackPurchase({

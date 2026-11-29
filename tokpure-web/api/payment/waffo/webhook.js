@@ -22,6 +22,7 @@ const {
 } = require('../../_payment');
 const { sdk } = require('../../_waffo');
 const { trackPurchase, trackChurn, resolveClientId } = require('../../_ga4');
+const { rewardInviterOnPaid } = require('../../_referral');
 
 /** 读取请求原始字节（不触碰 req.body，保留流）。 */
 async function readRawBody(req) {
@@ -78,6 +79,9 @@ module.exports = async (req, res) => {
           console.error('[Waffo Webhook] 订阅落库失败，等待重试:', { userId, planId, orderId });
           return res.status(500).json({ error: 'failed to apply subscription' });
         }
+        await rewardInviterOnPaid(userId).catch((err) => {
+          console.error('[Waffo Webhook] 邀请奖励发放失败:', err && err.message);
+        });
         const plan = getPlan(planId);
         await trackPurchase({
           clientId: meta.ga_client_id || resolveClientId(req.headers.cookie, userId),

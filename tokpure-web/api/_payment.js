@@ -70,7 +70,7 @@ async function getSubscription(userId) {
 function isEntitled(sub) {
   if (!sub || !isPaidPlanType(sub.plan_type)) return false;
   if (sub.status === 'active') return true;
-  if (sub.status === 'canceled') {
+  if (sub.status === 'canceled' || sub.status === 'trialing') {
     const end = sub.current_period_end ? Date.parse(sub.current_period_end) : NaN;
     return Number.isFinite(end) && end > Date.now();
   }

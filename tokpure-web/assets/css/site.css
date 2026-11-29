@@ -610,3 +610,33 @@ html.reveal-on [data-reveal].is-in { opacity: 1; transform: none; }
 @media (prefers-reduced-motion: reduce) {
   .tp-btn, .tp-btn:hover { transition: none; transform: none; }
 }
+
+/* ---- 邀请增长环面板 ---- */
+.invite-panel {
+  background:
+    radial-gradient(120% 140% at 100% 0%, rgba(255, 81, 104, 0.10), transparent 60%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.035), rgba(255, 255, 255, 0.01));
+}
+.invite-panel::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(120deg, rgba(255, 81, 104, 0.5), rgba(255, 255, 255, 0.06) 45%, rgba(255, 143, 107, 0.4));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+.invite-glow {
+  position: absolute;
+  width: 380px;
+  height: 380px;
+  right: -110px;
+  top: -150px;
+  background: radial-gradient(circle, rgba(255, 81, 104, 0.22), transparent 68%);
+  filter: blur(24px);
+  pointer-events: none;
+}
+[data-ref-url] { text-overflow: ellipsis; }

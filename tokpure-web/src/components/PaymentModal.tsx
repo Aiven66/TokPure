@@ -422,6 +422,12 @@ export function PaymentModal() {
             >
               前往下载客户端
             </a>
+            <a
+              href="pricing.html#invite"
+              className="block mt-3 text-center font-label-sm text-label-sm text-primary-container hover:underline"
+            >
+              邀请好友，再得 30 天 Pro
+            </a>
           </div>
         )}
 
