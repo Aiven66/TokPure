@@ -405,7 +405,7 @@
   "本地守护进程 Local HTTP REST API:": "Démon local Local HTTP REST API :",
   "本地授权就绪": "Licence locale prête",
   "本地神经去水印实验室:": "Laboratoire neuronal local de suppression de filigrane :",
-  "本地离线引擎 · v3.9.42 · macOS / Windows": "Moteur local · v3.9.42 · macOS / Windows",
+  "本地离线引擎 · v3.9.43 · macOS / Windows": "Moteur local · v3.9.43 · macOS / Windows",
   "本地离线执行智能修复": "Restauration intelligente exécutée localement hors ligne",
   "本地离线生成": "Généré en local, hors ligne",
   "本地离线画面动态去水印 (局部涂抹修复)": "Suppression dynamique locale hors ligne du filigrane (réparation au pinceau)",
@@ -586,5 +586,10 @@
   "（也可能，是被顺手去水印了）": "(Ou peut-être lui a-t-on juste retiré son filigrane)",
   "，支持自动化脚本调用。": ", avec prise en charge des appels par scripts automatisés.",
   "，无权扫描其他用户资产。": ", sans autorisation de scanner les ressources des autres utilisateurs.",
-  "🔒 256 位 SSL 加密 · 支付完成后权益立即生效": "🔒 Chiffrement SSL 256 bits · Vos avantages sont activés dès le paiement effectué"
+  "🔒 256 位 SSL 加密 · 支付完成后权益立即生效": "🔒 Chiffrement SSL 256 bits · Vos avantages sont activés dès le paiement effectué",
+  "2026 年 12 月发布": "Publié en décembre 2026",
+  "新增「AI 智能去水印」：": "Nouveau : suppression intelligente du filigrane :",
+  "自动识别 TikTok 左上角 logo 与右下角 @用户名，水印跳角也能跟住；只修复水印区域，不裁剪画面，导出前可左右对比原始帧与修复帧。支持批量处理与手动框选兜底。": "Détecte automatiquement le logo TikTok en haut à gauche et le @nom d'utilisateur en bas à droite, et les suit même lorsque le filigrane saute d'un coin à l'autre. Seule la zone du filigrane est réparée, l'image n'est jamais recadrée, et vous pouvez comparer l'image originale et l'image réparée avant l'export. Traitement par lots et sélection manuelle en secours.",
+  "新增「视频转音频」：": "Nouveau : vidéo vers audio :",
+  "把视频音轨提取为 MP3 / M4A / WAV / FLAC / OGG，MP3 默认 320 kbps，WAV / FLAC 无损；支持拖拽导入、实时进度与一键下载，全程本地 FFmpeg 处理。": "Extrait la piste audio d'une vidéo en MP3 / M4A / WAV / FLAC / OGG. MP3 par défaut à 320 kbps ; WAV / FLAC sans perte. Glisser-déposer, progression en direct et téléchargement en un clic, le tout traité localement avec FFmpeg."
 }

@@ -405,7 +405,7 @@
   "本地守护进程 Local HTTP REST API:": "Lokaler Daemon Local HTTP REST API:",
   "本地授权就绪": "Lokale Lizenz bereit",
   "本地神经去水印实验室:": "Lokales neuronales Wasserzeichen-Entfernungslabor:",
-  "本地离线引擎 · v3.9.42 · macOS / Windows": "Lokale Engine · v3.9.42 · macOS / Windows",
+  "本地离线引擎 · v3.9.43 · macOS / Windows": "Lokale Engine · v3.9.43 · macOS / Windows",
   "本地离线执行智能修复": "Lokale Offline-Ausführung intelligenter Reparatur",
   "本地离线生成": "Lokal und offline erzeugt",
   "本地离线画面动态去水印 (局部涂抹修复)": "Lokale Offline-Wasserzeichen-Entfernung aus dynamischen Bildern (Retusche durch partielles Übermalen)",
@@ -586,5 +586,10 @@
   "（也可能，是被顺手去水印了）": "(Oder ihm wurde einfach das Wasserzeichen entfernt)",
   "，支持自动化脚本调用。": ", unterstützt Aufrufe durch Automatisierungsskripte.",
   "，无权扫描其他用户资产。": ", kein Zugriff zum Scannen von Assets anderer Nutzer.",
-  "🔒 256 位 SSL 加密 · 支付完成后权益立即生效": "🔒 256-Bit-SSL-Verschlüsselung · Vorteile werden direkt nach der Zahlung aktiv"
+  "🔒 256 位 SSL 加密 · 支付完成后权益立即生效": "🔒 256-Bit-SSL-Verschlüsselung · Vorteile werden direkt nach der Zahlung aktiv",
+  "2026 年 12 月发布": "Veröffentlicht im Dezember 2026",
+  "新增「AI 智能去水印」：": "Neu: KI-Wasserzeichenentfernung:",
+  "自动识别 TikTok 左上角 logo 与右下角 @用户名，水印跳角也能跟住；只修复水印区域，不裁剪画面，导出前可左右对比原始帧与修复帧。支持批量处理与手动框选兜底。": "Erkennt automatisch das TikTok-Logo oben links und den @Benutzernamen unten rechts und folgt ihnen auch, wenn das Wasserzeichen zwischen den Ecken springt. Nur der Wasserzeichenbereich wird repariert, das Bild nie beschnitten; vor dem Export lassen sich Original und repariertes Bild nebeneinander vergleichen. Batch-Verarbeitung und manuelle Auswahl als Fallback.",
+  "新增「视频转音频」：": "Neu: Video zu Audio:",
+  "把视频音轨提取为 MP3 / M4A / WAV / FLAC / OGG，MP3 默认 320 kbps，WAV / FLAC 无损；支持拖拽导入、实时进度与一键下载，全程本地 FFmpeg 处理。": "Extrahiert die Audiospur eines Videos als MP3 / M4A / WAV / FLAC / OGG. MP3 standardmäßig 320 kbps; WAV / FLAC verlustfrei. Drag-and-drop, Live-Fortschritt und Ein-Klick-Download, alles lokal mit FFmpeg."
 }

@@ -72,8 +72,24 @@ contextBridge.exposeInMainWorld('tokpure', {
   },
   lab: {
     pickFile: () => invoke('lab:pickFile'),
+    pickFiles: () => invoke('lab:pickFiles'),
     openPath: (p) => invoke('lab:openPath', p),
     process: (payload) => invoke('lab:process', payload)
+  },
+  wm: {
+    detect: (payload) => invoke('wm:detect', payload),
+    preview: (payload) => invoke('wm:preview', payload),
+    process: (payload) => invoke('wm:process', payload),
+    processBatch: (payload) => invoke('wm:processBatch', payload),
+    onProgress: (cb) => ipcRenderer.on('wm:progress', (_e, p) => cb(p))
+  },
+  audio: {
+    pickFile: () => invoke('audio:pickFile'),
+    probe: (p) => invoke('audio:probe', p),
+    convert: (payload) => invoke('audio:convert', payload),
+    saveAs: (payload) => invoke('audio:saveAs', payload),
+    reveal: (p) => invoke('audio:reveal', p),
+    onProgress: (cb) => ipcRenderer.on('audio:progress', (_e, p) => cb(p))
   },
   hub: {
     status: () => invoke('hub:status'),

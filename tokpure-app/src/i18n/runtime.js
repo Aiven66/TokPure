@@ -38,8 +38,11 @@
   function translate(s) {
     if (current === SOURCE) return s;
     var d = REG.lan[current];
-    if (!d) return s;
-    return typeof d[s] === 'string' ? d[s] : s;
+    if (d && typeof d[s] === 'string') return d[s];
+    // 当前语言缺词时回退英文，避免新功能直接露出中文
+    var fb = REG.lan[FALLBACK];
+    if (fb && typeof fb[s] === 'string') return fb[s];
+    return s;
   }
 
   // 供 app.js 拼接动态文案使用：T('已加入 {0} 个任务', n)

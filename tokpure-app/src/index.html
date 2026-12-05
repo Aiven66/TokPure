@@ -34,6 +34,10 @@
             <span class="nav-left"><span data-ic="wand"></span><span class="nav-label">AI 智能去水印</span></span>
             <span class="nav-badge" id="nav-ffmpeg-badge">Local</span>
           </a>
+          <a class="nav-item" data-view="audio" aria-label="视频转音频">
+            <span class="nav-left"><span data-ic="music"></span><span class="nav-label">视频转音频</span></span>
+            <span class="nav-badge">LOCAL</span>
+          </a>
           <a class="nav-item" data-view="subtitle" aria-label="AI 字幕">
             <span class="nav-left"><span data-ic="captions"></span><span class="nav-label">AI 字幕</span></span>
           </a>
@@ -275,12 +279,15 @@
               <div class="card" style="padding:11px">
                 <div class="gap-row" style="justify-content:space-between">
                   <div class="gap-row" style="flex-wrap:wrap">
-                    <button class="btn small primary" id="lab-mode-auto"><span data-ic="sparkles" data-size="15"></span>自动裁剪去 Logo</button>
-                    <button class="btn small" id="lab-mode-manual"><span data-ic="crop" data-size="15"></span>手动区域 delogo</button>
-                    <button class="btn small" id="lab-mode-regions"><span data-ic="sliders" data-size="15"></span>多区域修复 2.0</button>
-                    <span class="muted" style="font-size:11px">裁剪比例</span>
-                    <input type="range" class="range" id="lab-crop" min="0" max="20" value="6" style="width:130px" />
-                    <span class="mono dim" id="lab-crop-val" style="font-size:11px">6%</span>
+                    <button class="btn small primary" id="lab-mode-auto"><span data-ic="sparkles" data-size="15"></span>智能识别水印</button>
+                    <button class="btn small" id="lab-mode-regions"><span data-ic="sliders" data-size="15"></span>手动框选</button>
+                    <button class="btn small" id="lab-mode-manual"><span data-ic="crop" data-size="15"></span>固定框</button>
+                    <span class="muted" style="font-size:11px">修复强度</span>
+                    <select id="lab-quality">
+                      <option value="fast">快速</option>
+                      <option value="standard" selected>标准</option>
+                      <option value="fine">精细</option>
+                    </select>
                   </div>
                   <span class="pill square" id="lab-ffmpeg-pill">FFmpeg</span>
                 </div>
@@ -308,20 +315,39 @@
 
               <div class="bar">
                 <div class="left">
-                  <button class="btn primary" id="lab-export"><span data-ic="save" data-size="16"></span>开始本地导出 (Export Clean Video)</button>
+                  <button class="btn primary" id="lab-export"><span data-ic="save" data-size="16"></span>开始智能去水印</button>
+                  <button class="btn" id="lab-batch"><span data-ic="queue" data-size="15"></span>批量去水印</button>
                   <button class="btn" id="lab-reveal" disabled><span data-ic="folderOpen" data-size="15"></span>在访达中显示结果</button>
                 </div>
-                <span class="muted mono" id="lab-hint" style="font-size:11px">选择去除范围后导出</span>
+                <span class="muted mono" id="lab-hint" style="font-size:11px">导入视频后点「开始智能去水印」</span>
               </div>
             </div>
 
             <div style="display:flex;flex-direction:column;gap:12px">
+              <div class="card" id="lab-smart-card">
+                <div class="card-title" style="font-size:13px;margin-bottom:6px">
+                  <span data-ic="sparkles" data-size="16" style="color:var(--primary)"></span>智能识别结果
+                  <span class="pill square" id="lab-smart-badge" style="margin-left:auto">待识别</span>
+                </div>
+                <p class="card-sub" id="lab-smart-sub">导入视频后会自动定位左上 / 右下的 TikTok Logo 与用户名。</p>
+                <div class="region-list" id="lab-smart-list" style="margin-top:8px"></div>
+                <div class="lab-compare hidden" id="lab-compare">
+                  <figure><img id="lab-before" alt="原始画面" /><figcaption>原始画面</figcaption></figure>
+                  <figure><img id="lab-after" alt="修复预览" /><figcaption>修复预览</figcaption></figure>
+                </div>
+                <div class="gap-row" style="margin-top:10px;flex-wrap:wrap">
+                  <button class="btn small primary" id="lab-ai-detect"><span data-ic="search" data-size="14"></span>重新识别</button>
+                  <button class="btn small" id="lab-ai-preview"><span data-ic="eye" data-size="14"></span>预览效果</button>
+                </div>
+                <p class="card-sub" id="lab-smart-hint" style="margin-top:8px">只修复识别到的小块区域；不满意可切到「手动框选」。</p>
+              </div>
+
               <div class="card">
                 <div class="card-title" style="font-size:13px;margin-bottom:10px"><span data-ic="cpu" data-size="16" style="color:var(--secondary)"></span>消除算法模型 <span class="pill square" style="margin-left:auto">On-Device</span></div>
                 <div class="panel-list" id="lab-algos">
-                  <div class="panel-item on"><span class="pi-ic" data-ic="sparkles" data-size="16"></span><div><div class="pi-t">Edge-Crop 智能裁剪</div><div class="pi-d">沿边缘裁剪掉 TikTok Logo 区域，保留主体画面，零残留</div></div></div>
-                  <div class="panel-item"><span class="pi-ic" data-ic="crop" data-size="16"></span><div><div class="pi-t">delogo 区域修复</div><div class="pi-d">对固定水印框做插值模糊修复，适用于静态 Logo</div></div></div>
-                  <div class="panel-item"><span class="pi-ic" data-ic="film" data-size="16"></span><div><div class="pi-t">Direct Copy 无损直通</div><div class="pi-d">仅重封装，不修改像素，用于原生无水印源</div></div></div>
+                  <div class="panel-item on"><span class="pi-ic" data-ic="sparkles" data-size="16"></span><div><div class="pi-t">智能识别修复</div><div class="pi-d">自动定位左上 / 右下的 Logo 与用户名，按识别区域局部重建</div></div></div>
+                  <div class="panel-item"><span class="pi-ic" data-ic="crop" data-size="16"></span><div><div class="pi-t">固定框 delogo</div><div class="pi-d">对固定水印框做插值修复，适用于位置不变的水印</div></div></div>
+                  <div class="panel-item"><span class="pi-ic" data-ic="film" data-size="16"></span><div><div class="pi-t">多区域手动修复</div><div class="pi-d">对多个固定区域分别修复，适合非 TikTok 水印或自动识别不准的情况</div></div></div>
                 </div>
               </div>
 
@@ -356,6 +382,86 @@
               </div>
 
               <div class="notice"><span data-ic="info" data-size="15"></span><span>为获得最佳画质，建议优先在「TikTok 视频下载」页直接下载原生无水印源；本实验室用于对已下载/本地视频做兜底清理。</span></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ============ VIEW: AUDIO ============ -->
+        <section class="view" id="view-audio">
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <div class="gap-row">
+                  <span class="card-title"><span data-ic="music" data-size="17" style="color:var(--primary)"></span>视频转音频</span>
+                  <span class="pill square">Local · FFmpeg</span>
+                </div>
+                <p class="card-sub">高码率提取视频音轨为 MP3 / M4A / WAV / FLAC / OGG，全程本地处理，不上传云端。</p>
+              </div>
+              <button class="btn primary" id="aud-pick"><span data-ic="cloud" data-size="16"></span>上传视频</button>
+            </div>
+            <div class="audio-drop" id="aud-drop">
+              <div class="ad-ic" data-ic="music" data-size="36"></div>
+              <div class="ad-title">把视频拖到这里，或点击上传</div>
+              <div class="ad-sub">支持 MP4 / MOV / WEBM / MKV / AVI / FLV / M4V / TS 等主流格式</div>
+              <button class="btn primary" id="aud-pick-2"><span data-ic="cloud" data-size="16"></span>选择视频文件</button>
+            </div>
+            <div class="gap-row hidden" id="aud-filebar" style="margin-top:12px">
+              <span class="pill square" id="aud-file-name">—</span>
+              <span class="muted mono" id="aud-file-meta" style="font-size:11px"></span>
+            </div>
+          </div>
+
+          <div class="two-col">
+            <div class="card">
+              <div class="card-title" style="font-size:13px;margin-bottom:10px"><span data-ic="sliders" data-size="16" style="color:var(--secondary)"></span>输出设置</div>
+              <label class="aud-opt"><span>输出格式</span>
+                <select id="aud-format">
+                  <option value="mp3" selected>MP3（高码率，通用）</option>
+                  <option value="m4a">M4A / AAC（体积更小）</option>
+                  <option value="wav">WAV（无损，体积大）</option>
+                  <option value="flac">FLAC（无损压缩）</option>
+                  <option value="ogg">OGG（开源格式）</option>
+                </select>
+              </label>
+              <label class="aud-opt"><span>音频码率</span>
+                <select id="aud-bitrate">
+                  <option value="320" selected>320 kbps（最高）</option>
+                  <option value="256">256 kbps</option>
+                  <option value="192">192 kbps</option>
+                  <option value="128">128 kbps</option>
+                </select>
+              </label>
+              <label class="aud-opt"><span>采样率</span>
+                <select id="aud-rate">
+                  <option value="original" selected>保持原始</option>
+                  <option value="48000">48 kHz</option>
+                  <option value="44100">44.1 kHz</option>
+                </select>
+              </label>
+              <div class="notice" style="margin-top:10px"><span data-ic="info" data-size="15"></span><span id="aud-quality-note">MP3 320 kbps 为高码率；WAV / FLAC 为无损，码率选项不生效。</span></div>
+            </div>
+
+            <div class="card">
+              <div class="card-title" style="font-size:13px;margin-bottom:10px"><span data-ic="fileDownload" data-size="16" style="color:var(--primary)"></span>转换与下载</div>
+              <button class="btn primary" id="aud-start" style="width:100%"><span data-ic="play" data-size="16"></span>开始转换</button>
+              <div id="aud-progress" class="hidden" style="margin-top:12px">
+                <div class="gap-row" style="justify-content:space-between">
+                  <span class="muted" id="aud-progress-label" style="font-size:11px">准备中…</span>
+                  <span class="muted mono" id="aud-progress-pct" style="font-size:11px">0%</span>
+                </div>
+                <div class="meter" style="margin-top:8px"><i id="aud-progress-bar" style="width:0%"></i></div>
+              </div>
+              <div id="aud-result" class="hidden" style="margin-top:12px">
+                <div class="gap-row" style="justify-content:space-between">
+                  <span class="pill square" id="aud-result-name">—</span>
+                  <span class="muted mono" id="aud-result-meta" style="font-size:11px"></span>
+                </div>
+                <div class="gap-row" style="margin-top:10px;flex-wrap:wrap">
+                  <button class="btn primary" id="aud-download"><span data-ic="download" data-size="15"></span>下载音频</button>
+                  <button class="btn" id="aud-reveal"><span data-ic="folderOpen" data-size="15"></span>在访达中显示</button>
+                </div>
+              </div>
+              <p class="card-sub" id="aud-hint" style="margin-top:10px">选择视频后即可开始。</p>
             </div>
           </div>
         </section>

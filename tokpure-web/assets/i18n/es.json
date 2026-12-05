@@ -405,7 +405,7 @@
   "本地守护进程 Local HTTP REST API:": "API REST HTTP local como proceso en segundo plano:",
   "本地授权就绪": "Licencia local lista",
   "本地神经去水印实验室:": "Laboratorio local de eliminación neuronal de marcas de agua:",
-  "本地离线引擎 · v3.9.42 · macOS / Windows": "Motor local · v3.9.42 · macOS / Windows",
+  "本地离线引擎 · v3.9.43 · macOS / Windows": "Motor local · v3.9.43 · macOS / Windows",
   "本地离线执行智能修复": "Reparación inteligente local sin conexión",
   "本地离线生成": "Generado en local y sin conexión",
   "本地离线画面动态去水印 (局部涂抹修复)": "Eliminación dinámica de marcas de agua sin conexión local (reparación por retoque localizado)",
@@ -586,5 +586,10 @@
   "（也可能，是被顺手去水印了）": "(O quizá solo le quitaron la marca de agua)",
   "，支持自动化脚本调用。": ", compatible con la invocación de scripts automatizados.",
   "，无权扫描其他用户资产。": ", sin permiso para escanear los recursos de otros usuarios.",
-  "🔒 256 位 SSL 加密 · 支付完成后权益立即生效": "🔒 Cifrado SSL de 256 bits · Las ventajas se activan al completar el pago"
+  "🔒 256 位 SSL 加密 · 支付完成后权益立即生效": "🔒 Cifrado SSL de 256 bits · Las ventajas se activan al completar el pago",
+  "2026 年 12 月发布": "Publicado en diciembre de 2026",
+  "新增「AI 智能去水印」：": "Nuevo: eliminación inteligente de marcas de agua:",
+  "自动识别 TikTok 左上角 logo 与右下角 @用户名，水印跳角也能跟住；只修复水印区域，不裁剪画面，导出前可左右对比原始帧与修复帧。支持批量处理与手动框选兜底。": "Detecta automáticamente el logo de TikTok arriba a la izquierda y el @usuario abajo a la derecha, y los sigue aunque la marca salte entre esquinas. Solo se repara la zona de la marca, sin recortar el vídeo, y puedes comparar el fotograma original y el reparado antes de exportar. Incluye procesamiento por lotes y selección manual como alternativa.",
+  "新增「视频转音频」：": "Nuevo: vídeo a audio:",
+  "把视频音轨提取为 MP3 / M4A / WAV / FLAC / OGG，MP3 默认 320 kbps，WAV / FLAC 无损；支持拖拽导入、实时进度与一键下载，全程本地 FFmpeg 处理。": "Extrae la pista de audio del vídeo como MP3 / M4A / WAV / FLAC / OGG. MP3 usa 320 kbps por defecto; WAV / FLAC son sin pérdida. Arrastrar y soltar, progreso en vivo y descarga con un clic, todo procesado localmente con FFmpeg."
 }

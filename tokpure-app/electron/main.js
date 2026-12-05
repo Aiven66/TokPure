@@ -16,6 +16,8 @@ const aijobs = require('./aijobs');
 const clipai = require('./clipai');
 const stickers = require('./stickers');
 const localize = require('./localize');
+const watermark = require('./watermark');
+const audioconv = require('./audioconv');
 
 let mainWindow = null;
 const isMac = process.platform === 'darwin';
@@ -449,6 +451,52 @@ function registerIpc() {
     await ffmpeg.cleanupWatermark(input, out, { mode: mode || 'crop', cropPercent: cropPercent || 6, box });
     return { output };
   });
+
+  // ---- 智能去水印：自动识别 / 预览 / 修复 / 批量 ----
+  ipcMain.handle('lab:pickFiles', async () => {
+    const res = await dialog.showOpenDialog(mainWindow, {
+      title: '批量选择本地视频',
+      properties: ['openFile', 'multiSelections'],
+      filters: [{ name: '视频', extensions: ['mp4', 'mov', 'webm', 'mkv'] }]
+    });
+    if (res.canceled || !res.filePaths.length) return [];
+    return res.filePaths.map((p) => {
+      const st = fs.statSync(p);
+      return { path: p, name: path.basename(p), size: st.size };
+    });
+  });
+
+  ipcMain.handle('wm:detect', (_e, payload) => watermark.detect(payload));
+
+  ipcMain.handle('wm:preview', (_e, payload) => watermark.preview(payload));
+
+  ipcMain.handle('wm:process', (_e, payload) =>
+    watermark.process({ ...payload, onProgress: (p) => sendToRenderer('wm:progress', p) }));
+
+  ipcMain.handle('wm:processBatch', (_e, payload) =>
+    watermark.processBatch(payload, (p) => sendToRenderer('wm:progress', p)));
+
+  // ---- 视频转音频 ----
+  ipcMain.handle('audio:pickFile', async () => {
+    const res = await dialog.showOpenDialog(mainWindow, {
+      title: '选择视频',
+      properties: ['openFile'],
+      filters: [{ name: '视频', extensions: audioconv.pickFilters }]
+    });
+    if (res.canceled || !res.filePaths.length) return null;
+    const p = res.filePaths[0];
+    const st = fs.statSync(p);
+    return { path: p, name: path.basename(p), size: st.size };
+  });
+
+  ipcMain.handle('audio:probe', (_e, p) => audioconv.probe(p));
+
+  ipcMain.handle('audio:convert', (_e, payload) =>
+    audioconv.convert({ ...payload, onProgress: (p) => sendToRenderer('audio:progress', p) }));
+
+  ipcMain.handle('audio:saveAs', (_e, payload) => audioconv.saveAs(payload));
+
+  ipcMain.handle('audio:reveal', (_e, p) => audioconv.reveal(p));
 
   // ===================== 本地 AI：引擎底座（R1） =====================
   ipcMain.handle('hub:status', () => ({ hw: hardware.detect(), ...enginehub.status() }));

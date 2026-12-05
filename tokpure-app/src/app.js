@@ -21,8 +21,12 @@ const state = {
   libraryFilter: 'all',
   labFile: null,
   labOutput: null,
-  labMode: 'crop',
+  labMode: 'auto2',
+  labQuality: 'standard',
+  labDetected: null,
   labRegions: [],
+  audioFile: null,
+  audioOutput: null,
   hub: null,
   aiTask: null,
   subFile: null,
@@ -685,15 +689,19 @@ function applyLabFile(f) {
   if (!f || !f.path) return;
   state.labFile = f;
   state.labOutput = null;
+  state.labDetected = null;
   $('#lab-name').textContent = f.name;
   $('#lab-size').textContent = fmtBytes(f.size);
   const v = $('#lab-video');
   v.src = toFileUrl(f.path);
   v.load();
   $('#lab-reveal').disabled = true;
-  $('#lab-hint').textContent = '选择去除范围后导出';
+  $('#lab-hint').textContent = '导入完成，正在自动识别水印…';
   const drop = $('#lab-drop');
   if (drop) drop.classList.add('hidden');
+  $('#lab-compare').classList.add('hidden');
+  renderSmartRegions();
+  if (state.labMode === 'auto2') setTimeout(() => labDetect(true), 120);
 }
 
 async function labPick() {
@@ -752,26 +760,181 @@ function wireLabDnd() {
   window.addEventListener('drop', (e) => e.preventDefault());
 }
 
+/* ---------------- 智能去水印 ---------------- */
+function labQualityValue() {
+  const el = $('#lab-quality');
+  return (el && el.value) || 'standard';
+}
+
+function detectedRegions() {
+  const d = state.labDetected;
+  if (!d || !Array.isArray(d.regions)) return [];
+  return d.regions.filter((r) => r.enabled !== false);
+}
+
+function videoContentRect() {
+  const v = $('#lab-video');
+  const box = $('#lab-preview');
+  if (!v || !box || !v.videoWidth || !v.videoHeight) return null;
+  const cw = box.clientWidth;
+  const ch = box.clientHeight;
+  const scale = Math.min(cw / v.videoWidth, ch / v.videoHeight);
+  const width = v.videoWidth * scale;
+  const height = v.videoHeight * scale;
+  return { left: (cw - width) / 2, top: (ch - height) / 2, width, height };
+}
+
+function renderSmartOverlay() {
+  if (state.labMode !== 'auto2') return;
+  const layer = $('#lab-region-layer');
+  if (!layer) return;
+  const rect = videoContentRect();
+  layer.innerHTML = detectedRegions().map((r, i) => {
+    const style = rect
+      ? `left:${rect.left + (r.x / 100) * rect.width}px;top:${rect.top + (r.y / 100) * rect.height}px;width:${(r.w / 100) * rect.width}px;height:${(r.h / 100) * rect.height}px`
+      : `left:${r.x}%;top:${r.y}%;width:${r.w}%;height:${r.h}%`;
+    return `<div class="region-box" style="${style}"><span>${i + 1} ${esc(r.label || '')}</span></div>`;
+  }).join('');
+}
+
+function renderSmartRegions() {
+  const list = $('#lab-smart-list');
+  const badge = $('#lab-smart-badge');
+  const sub = $('#lab-smart-sub');
+  if (!list || !badge || !sub) return;
+  const d = state.labDetected;
+  if (!d) {
+    list.innerHTML = '';
+    badge.textContent = T('待识别');
+    sub.textContent = '导入视频后会自动定位左上 / 右下的 TikTok Logo 与用户名。';
+    if (state.labMode === 'auto2') $('#lab-region-layer').innerHTML = '';
+    return;
+  }
+  if (!d.found) {
+    list.innerHTML = '';
+    badge.textContent = T('未识别到');
+    sub.textContent = '没有找到稳定的水印区域。可改用「手动框选」，或确认这条视频本身是否带水印。';
+    if (state.labMode === 'auto2') $('#lab-region-layer').innerHTML = '';
+    return;
+  }
+  badge.textContent = T('已识别 {0} 处', d.regions.length);
+  sub.textContent = T('采样 {0} 帧完成定位；勾选框可关闭误判区域。', d.sample.frames);
+  list.innerHTML = d.regions.map((r, i) => `
+    <div class="smart-region ${r.enabled === false ? 'sr-off' : ''}" data-ri="${i}">
+      <span class="sr-dot"></span>
+      <span class="sr-name">${esc(T(r.label || '区域'))} · ${esc(T('Logo/用户名'))}</span>
+      <span class="sr-meta">${r.x.toFixed(1)}%, ${r.y.toFixed(1)}% · ${r.w.toFixed(1)}×${r.h.toFixed(1)}%</span>
+      <input type="checkbox" data-toggle="${i}" ${r.enabled === false ? '' : 'checked'} style="accent-color:var(--secondary)" />
+    </div>`).join('');
+  renderSmartOverlay();
+}
+
+async function labDetect(auto) {
+  if (!state.labFile) { if (!auto) toast('请先导入本地视频', 'err'); return; }
+  const btn = $('#lab-ai-detect');
+  if (btn) btn.disabled = true;
+  const badge = $('#lab-smart-badge');
+  if (badge) badge.textContent = T('识别中…');
+  $('#lab-hint').textContent = '正在分析画面，定位水印位置…';
+  try {
+    const r = await api.wm.detect({ input: state.labFile.path });
+    state.labDetected = r;
+    renderSmartRegions();
+    const n = r.found ? r.regions.length : 0;
+    $('#lab-hint').textContent = r.found
+      ? T('已识别 {0} 处水印，可直接导出或先预览', n)
+      : '未识别到水印，可切到手动框选';
+    if (!auto) toast(r.found ? T('已识别 {0} 处', n) : '未识别到水印', r.found ? 'ok' : 'err');
+  } catch (e) {
+    state.labDetected = null;
+    renderSmartRegions();
+    if (badge) badge.textContent = T('识别失败');
+    $('#lab-hint').textContent = '识别失败，可改用手动框选';
+    if (!auto) toast(T('识别失败：{0}', cleanIpcError(e)), 'err');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function labPreview() {
+  if (!state.labFile) { toast('请先导入本地视频', 'err'); return; }
+  const regions = state.labMode === 'regions2'
+    ? state.labRegions.map((r) => ({ ...r }))
+    : detectedRegions();
+  if (!regions.length) { toast('请先识别水印或手动添加区域', 'err'); return; }
+  const btn = $('#lab-ai-preview');
+  if (btn) btn.disabled = true;
+  try {
+    const v = $('#lab-video');
+    const at = v && Number.isFinite(v.currentTime) && v.currentTime > 0 ? v.currentTime : 0;
+    const r = await api.wm.preview({ input: state.labFile.path, regions, at, quality: labQualityValue() });
+    $('#lab-before').src = r.before;
+    $('#lab-after').src = r.after;
+    $('#lab-compare').classList.remove('hidden');
+    toast('已生成前后对比预览', 'ok');
+  } catch (e) {
+    toast(T('预览失败：{0}', cleanIpcError(e)), 'err');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function labBatch() {
+  let files = [];
+  try { files = await api.lab.pickFiles(); } catch (_) { files = []; }
+  if (!files || !files.length) return;
+  const btn = $('#lab-batch');
+  if (btn) btn.disabled = true;
+  state.aiTask = 'lab';
+  try {
+    const r = await api.wm.processBatch({ inputs: files.map((f) => f.path), quality: labQualityValue() });
+    const msg = T('批量完成：成功 {0}，失败 {1}', r.ok, r.failed);
+    $('#lab-hint').textContent = msg;
+    toast(msg, r.failed ? 'err' : 'ok');
+    loadLibrary();
+  } catch (e) {
+    toast(T('批量处理失败：{0}', cleanIpcError(e)), 'err');
+  } finally {
+    state.aiTask = null;
+    if (btn) btn.disabled = false;
+  }
+}
+
 async function labExport() {
   if (!state.labFile) { toast('请先导入本地视频', 'err'); return; }
   const btn = $('#lab-export');
   btn.disabled = true;
   btn.innerHTML = `<span class="spin">${ic('refresh', 16)}</span>本地导出中…`;
-  $('#lab-hint').textContent = 'FFmpeg 本地处理中，请稍候…';
+  $('#lab-hint').textContent = '本地处理中，请稍候…';
+  state.aiTask = 'lab';
   try {
     let res;
-    if (state.labMode === 'regions2') {
+    if (state.labMode === 'auto2') {
+      const known = state.labDetected && state.labDetected.found;
+      if (!known) await labDetect(false);
+      const regions = detectedRegions();
+      if (!regions.length) {
+        throw new Error(known ? '已关闭全部区域，请至少保留一个修复区域' : '未识别到水印，请改用手动框选');
+      }
+      res = await api.wm.process({ input: state.labFile.path, regions, quality: labQualityValue() });
+    } else if (state.labMode === 'regions2') {
       if (!state.labRegions.length) { toast('请先添加至少一个修复区域', 'err'); throw new Error('empty-regions'); }
-      state.aiTask = 'lab';
       res = await api.ai.clean2({
         input: state.labFile.path,
         mode: 'delogo2',
         regions: state.labRegions.map((r) => ({ ...r }))
       });
     } else {
-      const payload = state.labMode === 'crop'
-        ? { input: state.labFile.path, mode: 'crop', cropPercent: Number($('#lab-crop').value) || 6 }
-        : { input: state.labFile.path, mode: 'delogo', box: { x: Number($('#lab-box-x').value) || 20, y: Number($('#lab-box-y').value) || 20, w: Number($('#lab-box-w').value) || 240, h: Number($('#lab-box-h').value) || 120 } };
+      const payload = {
+        input: state.labFile.path,
+        mode: 'delogo',
+        box: {
+          x: Number($('#lab-box-x').value) || 20,
+          y: Number($('#lab-box-y').value) || 20,
+          w: Number($('#lab-box-w').value) || 240,
+          h: Number($('#lab-box-h').value) || 120
+        }
+      };
       res = await api.lab.process(payload);
     }
     state.labOutput = res.output;
@@ -785,8 +948,142 @@ async function labExport() {
   } finally {
     state.aiTask = null;
     btn.disabled = false;
-    btn.innerHTML = `${ic('save', 16)}开始本地导出 (Export Clean Video)`;
+    btn.innerHTML = `${ic('save', 16)}开始智能去水印`;
   }
+}
+
+/* ---------------- 视频转音频 ---------------- */
+function fmtDur(sec) {
+  const s = Math.max(0, Math.round(Number(sec) || 0));
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return m > 0 ? `${m}:${String(r).padStart(2, '0')}` : `0:${String(r).padStart(2, '0')}`;
+}
+
+function syncAudioFormat() {
+  const fmtEl = $('#aud-format');
+  if (!fmtEl) return;
+  const fmt = fmtEl.value;
+  const lossless = fmt === 'wav' || fmt === 'flac';
+  const br = $('#aud-bitrate');
+  if (br) br.disabled = lossless;
+  const note = $('#aud-quality-note');
+  if (note) {
+    note.textContent = lossless
+      ? T('WAV / FLAC 为无损格式，保留完整音频数据，码率选项不生效。')
+      : T('MP3 默认 320 kbps 高码率；M4A 使用 AAC；OGG 使用 Vorbis。');
+  }
+}
+
+function applyAudioFile(f) {
+  if (!f || !f.path) return;
+  state.audioFile = f;
+  state.audioOutput = null;
+  $('#aud-file-name').textContent = f.name;
+  $('#aud-file-meta').textContent = fmtBytes(f.size);
+  $('#aud-filebar').classList.remove('hidden');
+  $('#aud-drop').classList.add('hidden');
+  $('#aud-result').classList.add('hidden');
+  $('#aud-progress').classList.add('hidden');
+  $('#aud-hint').textContent = T('正在读取音轨信息…');
+  api.audio.probe(f.path).then((info) => {
+    if (!state.audioFile || state.audioFile.path !== f.path) return;
+    const dur = info.duration ? ` · ${fmtDur(info.duration)}` : '';
+    $('#aud-file-meta').textContent = `${fmtBytes(f.size)}${dur}${info.hasAudio ? '' : ' · ' + T('无音轨')}`;
+    $('#aud-hint').textContent = info.hasAudio
+      ? T('点击「开始转换」提取音频。')
+      : T('这个视频没有音轨，换一个文件试试。');
+  }).catch(() => {
+    $('#aud-hint').textContent = T('无法读取音轨信息');
+  });
+}
+
+async function audioPick() {
+  const f = await api.audio.pickFile();
+  if (f) {
+    applyAudioFile(f);
+    toast(T('已导入 {0}', f.name), 'ok');
+  }
+}
+
+async function audioStart() {
+  if (!state.audioFile) { toast(T('请先上传视频'), 'err'); return; }
+  const btn = $('#aud-start');
+  if (btn) btn.disabled = true;
+  $('#aud-result').classList.add('hidden');
+  $('#aud-progress').classList.remove('hidden');
+  $('#aud-progress-label').textContent = T('准备转换…');
+  $('#aud-progress-pct').textContent = '0%';
+  $('#aud-progress-bar').style.width = '0%';
+  $('#aud-hint').textContent = T('本地转换中，请稍候…');
+  try {
+    const r = await api.audio.convert({
+      input: state.audioFile.path,
+      format: $('#aud-format').value,
+      bitrate: Number($('#aud-bitrate').value) || 320,
+      sampleRate: $('#aud-rate').value
+    });
+    state.audioOutput = r;
+    $('#aud-result-name').textContent = r.name;
+    const quality = r.bitrate ? `${r.bitrate} kbps` : T('无损');
+    $('#aud-result-meta').textContent = `${r.format.toUpperCase()} · ${quality} · ${fmtBytes(r.size)}`;
+    $('#aud-result').classList.remove('hidden');
+    $('#aud-hint').textContent = T('转换完成，可以下载音频了。');
+    toast(T('转换完成'), 'ok');
+  } catch (e) {
+    $('#aud-hint').textContent = T('转换失败');
+    toast(T('转换失败：{0}', cleanIpcError(e)), 'err');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function audioDownload() {
+  if (!state.audioOutput) return;
+  try {
+    const r = await api.audio.saveAs({ file: state.audioOutput.output, name: state.audioOutput.name });
+    if (!r.canceled) toast(T('已保存到 {0}', r.path), 'ok');
+  } catch (e) {
+    toast(T('保存失败：{0}', cleanIpcError(e)), 'err');
+  }
+}
+
+function audioReveal() {
+  if (!state.audioOutput) return;
+  api.audio.reveal(state.audioOutput.output).catch((e) => toast(cleanIpcError(e), 'err'));
+}
+
+function wireAudioDnd() {
+  const drop = $('#aud-drop');
+  if (!drop) return;
+  ['dragenter', 'dragover'].forEach((ev) =>
+    drop.addEventListener(ev, (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      drop.classList.add('over');
+    })
+  );
+  drop.addEventListener('dragleave', (e) => {
+    e.preventDefault();
+    drop.classList.remove('over');
+  });
+  drop.addEventListener('drop', async (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    drop.classList.remove('over');
+    const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if (!file) return;
+    let p = '';
+    try { p = api.fs.pathForFile(file) || ''; } catch (_) { p = ''; }
+    if (!p) p = file.path || '';
+    if (!p) { toast('无法读取文件路径，请改用「上传视频」按钮选择', 'err'); return; }
+    try {
+      const f = await api.lab.openPath(p);
+      if (f) applyAudioFile(f);
+    } catch (err) {
+      toast(T('导入失败：{0}', cleanIpcError(err)), 'err');
+    }
+  });
 }
 
 /* ============================================================
@@ -804,15 +1101,18 @@ const REGION_PRESETS = {
 
 function setLabMode(mode) {
   state.labMode = mode;
-  $('#lab-mode-auto').classList.toggle('primary', mode === 'crop');
+  $('#lab-mode-auto').classList.toggle('primary', mode === 'auto2');
   $('#lab-mode-manual').classList.toggle('primary', mode === 'delogo');
   $('#lab-mode-regions').classList.toggle('primary', mode === 'regions2');
   $('#lab-regions-card').classList.toggle('hidden', mode !== 'regions2');
-  $('#lab-box-card').classList.toggle('hidden', mode === 'regions2');
-  $('#lab-region-layer').style.display = mode === 'regions2' ? 'block' : 'none';
+  $('#lab-box-card').classList.toggle('hidden', mode !== 'delogo');
+  $('#lab-smart-card').classList.toggle('hidden', mode !== 'auto2');
+  $('#lab-region-layer').style.display = (mode === 'regions2' || mode === 'auto2') ? 'block' : 'none';
   $$('#lab-algos .panel-item').forEach((x, i) => x.classList.toggle('on',
-    (mode === 'crop' && i === 0) || (mode === 'delogo' && i === 1)));
-  renderLabRegions();
+    (mode === 'auto2' && i === 0) || (mode === 'delogo' && i === 1) || (mode === 'regions2' && i === 2)));
+  if (mode === 'regions2') renderLabRegions();
+  else if (mode === 'auto2') renderSmartRegions();
+  else $('#lab-region-layer').innerHTML = '';
 }
 
 function addLabRegion(region) {
@@ -875,6 +1175,22 @@ function bindLabRegions() {
     }
   });
   $('#lab-mode-regions').onclick = () => setLabMode('regions2');
+  const labVideo = $('#lab-video');
+  if (labVideo) labVideo.addEventListener('loadedmetadata', () => renderSmartOverlay());
+  window.addEventListener('resize', () => {
+    if (state.labMode === 'auto2') renderSmartOverlay();
+  });
+  const smartList = $('#lab-smart-list');
+  if (smartList) {
+    smartList.addEventListener('change', (e) => {
+      const idx = e.target && e.target.dataset ? e.target.dataset.toggle : undefined;
+      if (idx === undefined) return;
+      const r = state.labDetected && state.labDetected.regions[Number(idx)];
+      if (!r) return;
+      r.enabled = !!e.target.checked;
+      renderSmartRegions();
+    });
+  }
 }
 
 /* ---------------- R1：桌面引擎 ---------------- */
@@ -2178,7 +2494,26 @@ function wireUi() {
     if (dir) { state.settings.downloadDir = dir; $('#dl-dir-label').textContent = dir; $('#net-dir').textContent = dir; toast('下载目录已更新', 'ok'); }
   };
   $('#btn-download').onclick = startDownload;
-  $('#btn-send-lab').onclick = () => { switchView('lab'); toast('已切换到去水印实验室，可导入本地视频处理', 'info'); };
+  $('#btn-send-lab').onclick = async () => {
+    const done = (state.tasks || []).filter((t) => t.status === 'done' && t.destPath);
+    let task = done[0];
+    const pid = state.parsed && state.parsed.id;
+    if (pid) {
+      const matched = done.find((t) => String(t.id || '').includes(pid) || String(t.url || '').includes(pid));
+      if (matched) task = matched;
+    }
+    switchView('lab');
+    if (!task) { toast('请先下载视频，再送入去水印实验室', 'info'); return; }
+    try {
+      const f = await api.lab.openPath(task.destPath);
+      if (f) {
+        applyLabFile(f);
+        toast('已送入去水印实验室，正在识别水印', 'ok');
+      }
+    } catch (e) {
+      toast(T('导入失败：{0}', cleanIpcError(e)), 'err');
+    }
+  };
 
   // queue
   $('#q-import').onclick = () => {
@@ -2305,14 +2640,16 @@ function wireUi() {
   $('#lab-video').addEventListener('error', () => {
     if (state.labFile) toast('该视频无法在本机预览，但导出仍可正常进行', 'err');
   });
-  $('#lab-crop').oninput = (e) => { $('#lab-crop-val').textContent = e.target.value + '%'; };
-  $('#lab-mode-auto').onclick = () => setLabMode('crop');
+  $('#lab-mode-auto').onclick = () => setLabMode('auto2');
   $('#lab-mode-manual').onclick = () => setLabMode('delogo');
+  $('#lab-ai-detect').onclick = () => labDetect(false);
+  $('#lab-ai-preview').onclick = labPreview;
+  $('#lab-batch').onclick = labBatch;
   $('#lab-algos').addEventListener('click', (e) => {
     const el = e.target.closest('.panel-item');
     if (!el) return;
     const idx = $$('#lab-algos .panel-item').indexOf(el);
-    setLabMode(idx === 1 ? 'delogo' : 'crop');
+    setLabMode(idx === 1 ? 'delogo' : idx === 2 ? 'regions2' : 'auto2');
   });
   $('#lab-original').onchange = (e) => { $('#lab-video').style.filter = e.target.checked ? 'none' : 'saturate(1.05)'; };
 
@@ -2324,8 +2661,32 @@ function wireUi() {
   bindClips();
   bindStickers();
   bindAiProgress();
+  api.wm.onProgress((p) => {
+    if (state.aiTask !== 'lab') return;
+    const prefix = p.total ? `[${p.index + 1}/${p.total}] ` : '';
+    const pct = Number(p.percent) > 0 ? ' ' + Math.round(Number(p.percent)) + '%' : '';
+    const hint = $('#lab-hint');
+    if (hint) hint.textContent = `${prefix}${T(p.stage)}${pct}`;
+  });
+  api.audio.onProgress((p) => {
+    const label = $('#aud-progress-label');
+    const pct = $('#aud-progress-pct');
+    const bar = $('#aud-progress-bar');
+    if (label) label.textContent = T(p.stage);
+    if (pct) pct.textContent = `${Math.round(Number(p.percent) || 0)}%`;
+    if (bar) bar.style.width = `${Math.min(100, Number(p.percent) || 0)}%`;
+  });
+
+  $('#aud-pick').onclick = audioPick;
+  $('#aud-pick-2').onclick = audioPick;
+  $('#aud-start').onclick = audioStart;
+  $('#aud-download').onclick = audioDownload;
+  $('#aud-reveal').onclick = audioReveal;
+  $('#aud-format').onchange = syncAudioFormat;
+  syncAudioFormat();
+  wireAudioDnd();
   setEnhEngine('realsr');
-  setLabMode('crop');
+  setLabMode('auto2');
 
   // global keys
   document.addEventListener('keydown', (e) => {
